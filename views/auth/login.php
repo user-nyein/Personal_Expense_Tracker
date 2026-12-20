@@ -1,22 +1,17 @@
 <?php
 
-session_start();
+    session_start();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    header('Location: ../user/dashboard.php');
-    exit();
-}
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        header('Location: ../user/dashboard.php');
+        exit();
+    }
 
-$pageTitle = 'Login | Tally';
-include '../layouts/header.php';
+    $pageTitle = 'Login | Tally';
+    include __DIR__.'/../layouts/header.php';
 
-if(isset($_SESSION['success_message'])){
-    echo '<div class="alert-success-custom">'
-         . $_SESSION['success_message'] .
-         '</div>';
-
+    $successMessage = $_SESSION['success_message']?? '';
     unset($_SESSION['success_message']);
-}
 
 ?>
 
@@ -69,6 +64,14 @@ if(isset($_SESSION['success_message'])){
                 Continue to your personal workspace and see your finances in one clear view.
             </p>
 
+            <?php if($successMessage !== ''): ?>
+                <div class="auth-success-message" role="status">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>
+                        <?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?>
+                    </span>
+                </div>
+            <?php endif; ?>
             <form method="POST">
 
                 <div class="form-group">

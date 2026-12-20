@@ -8,7 +8,7 @@
     <div class="container">
 
         <a class="navbar-brand fw-bold" href="#">
-            <span class="logo-icon">₮</span>
+            <span class="logo-icon"><i class="bi bi-graph-up-arrow"></i></span>
             Tally
         </a>
 
