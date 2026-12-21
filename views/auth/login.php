@@ -1,18 +1,17 @@
 <?php
-
     session_start();
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        header('Location: ../user/dashboard.php');
-        exit();
-    }
-
     $pageTitle = 'Login | Tally';
     include __DIR__.'/../layouts/header.php';
 
+    $loginError = $_SESSION['login_error']??'';
     $successMessage = $_SESSION['success_message']?? '';
-    unset($_SESSION['success_message']);
+    unset ($_SESSION['login_error'], $_SESSION['success_message']);
 
+    $lockedUntil = $_SESSION['login_locked_until']?? 0;
+    $isLocked = $lockedUntil>time();
+    if($isLocked){
+        unset($_SESSION['login_locked_until']);
+    }
 ?>
 
 <section class="auth-page">
@@ -65,37 +64,73 @@
             </p>
 
             <?php if($successMessage !== ''): ?>
-                <div class="auth-success-message" role="status">
+                <div class="auth-message auth-success-message" role="status">
                     <i class="bi bi-check-circle-fill"></i>
                     <span>
                         <?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?>
                     </span>
                 </div>
             <?php endif; ?>
-            <form method="POST">
 
-                <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" class="form-input" name="email">
+            <?php if($loginError !== ''): ?>
+                <div class="auth-message auth-error-message" role="status">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    <span>
+                        <?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?>
+                    </span>
                 </div>
+            <?php endif; ?>
+            
+            <?php if($isLocked): ?>
+                <div class="auth-lockout" role="alert">
+                    <div class="auth-lockout-icon">
+                        <i class="bi bi-lock-fill"></i>
+                    </div>
 
-                <div class="form-group">
-                    <label>Password</label>
-                    <input type="password" class="form-input" name="password">
+                    <h3>Account Temporarily Locked</h3>
+
+                    <p>
+                        Too many unsuccessful login attempts have been detected.
+                        For security reasons, your account is temporarily locked.
+                    </p>
+
+                    <div class="auth-lockout-time">
+                        <i class="bi bi-clock"></i>
+                        <span>Please try again after the 15-minute lockout period.</span>
+                    </div>
                 </div>
+                <?php else: ?>
 
-                <div class="form-links">
-                    <a href="forgot-password.php">
-                        Forgot Password?
-                    </a>
-                </div>
+                <form method="POST" action="../../controllers/AuthController.php">
+                    <input type="hidden" name="action" value="login">
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" class="form-input" id="email" name="email" required>
+                    </div>
 
-                <button type="submit" class="btn-primary-custom auth-btn">
-                    Log In
-                </button>
+                    <div class="form-group">
+                        <label for="upass">Password</label>
+                        <div class="password-field">
+                            <input type="password" class="form-input" id="upass" name="upass" required>
+                            <button type="button" class="password-toggle" data-target="upass" aria-label="Show password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
 
-            </form>
+                    <div class="form-links">
+                        <a href="forgot-password.php">
+                            Forgot Password?
+                        </a>
+                    </div>
 
+                    <button type="submit" class="btn-primary-custom auth-btn">
+                        Log In
+                    </button>
+
+                </form>
+            <?php endif; ?>
+        
             <div class="auth-note">
                 <i class="bi bi-info-circle"></i>
                 Repeated failed login attempts may temporarily lock your account.

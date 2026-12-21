@@ -57,11 +57,6 @@
         return null;
     }
 
-    function goToRegister(){
-        header('Location: ../views/auth/register.php');
-        exit;
-    }
-
     function registerUser($conn,$username, $email,$password, $confirmPassword,$typeID, $questionID, $answer){
         $username=trim($username);
         $email=trim($email);
@@ -170,6 +165,96 @@
             exit;
         }
 
+
+        if($action == 'login'){
+            $email = $_POST['email']?? '';
+            $password = $_POST['upass']?? '';
+
+            $error = loginUser($conn, $email, $password);
+            if($error !== null){
+                $_SESSION['login_error'] = $error;
+                header('Location: ../views/auth/login.php');
+                exit;
+            }
+            header('Location: ../views/user/dashboard.php');
+        }
+
     }
 
+
+    function loginUser($conn, $email, $password){
+        $email = trim($email);
+
+        if($email === '' || $password === ''){
+            return "Please enter your email and password.";
+        }
+
+        $sql = "SELECT userID, userName, password, role_id, failed_attempt, lockout_until, (lockout_until > NOW()) AS is_locked FROM users WHERE email = ?";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("s",$email);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $user = $result->fetch_assoc();
+        $stmt->close();
+
+        if(!$user){
+            return "Invalid email or password.";
+        }
+        $userID = $user['userID'];
+
+        if($user['is_locked']){
+            $_SESSION['login_locked_until'] = strtotime($user['lockout_until']);
+        }
+
+        if($user['lockout_until'] !== null){
+            $stmt = $conn->prepare("UPDATE users SET failed_attempt = 0, lockout_until = NULL WHERE userID = ?");
+            $stmt->bind_param("i", $userID);
+            $stmt->execute();
+            $stmt->close();
+            $user['failed_attempt'] = 0;
+        } 
+
+        if(!password_verify($password, $user['password'])){
+            $attempts = $user['failed_attempt'] +1;
+
+            if($attempts >= 5){
+                $stmt = $conn->prepare("UPDATE users SET failed_attempt = 5, lockout_until = DATE_ADD(NOW(),INTERVAL 15 MINUTE) WHERE userID =?");
+                $stmt->bind_param("i", $userID);
+                $stmt->execute();
+                $stmt->close();
+
+                $stmt = $conn->prepare("SELECT lockout_until FROM users WHERE userID=?");
+                $stmt->bind_param("i", $userID);
+                $stmt->execute();
+                $lockout = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+
+                $_SESSION['login_locked_until'] = strtotime($lockout['lockout_until']);
+
+                return "Your account is temporarily locked.";
+            }
+
+            $stmt = $conn->prepare("UPDATE users SET failed_attempt =? WHERE userID=?");
+            $stmt->bind_param("ii", $attempts, $userID);
+            $stmt->execute();
+            $stmt->close();
+
+            return "Invalid email or password. Please try again.";
+        }
+
+        if($user['role_id'] !=2){
+            return "Please use the administration login page.";
+        }
+
+        $stmt = $conn->prepare("UPDATE users SET failed_attempt =0, lockout_until=NULL WHERE userID=?");
+        $stmt->bind_param("i", $userID);
+        $stmt->execute();
+        $stmt->close();
+
+        session_regenerate_id(true);
+        $_SESSION['userID'] = $userID;
+        $_SESSION['userName'] = $user['userName'];
+        $_SESSION['role_id'] = $user['role_id'];
+        return null;
+    }
 ?>
